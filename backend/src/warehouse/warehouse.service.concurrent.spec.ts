@@ -9,23 +9,15 @@ describe('WarehouseService (concurrent merge tests)', () => {
   let service: WarehouseService;
   let duckModel: Model<Duck>;
 
-  const mockSession = {
-    startTransaction: jest.fn(),
-    commitTransaction: jest.fn(),
-    abortTransaction: jest.fn(),
-    endSession: jest.fn(),
-  };
-
   const mockDuckModel = {
     find: jest.fn(),
     findOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
     findByIdAndUpdate: jest.fn(),
     findById: jest.fn(),
-    create: jest.fn(),
-    db: {
-      startSession: jest.fn().mockResolvedValue(mockSession),
-    },
   };
+
+  let mockDuckInstance: any;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -46,8 +38,8 @@ describe('WarehouseService (concurrent merge tests)', () => {
     jest.clearAllMocks();
   });
 
-  describe('concurrent create operations', () => {
-    it('should handle concurrent add requests for the same duck correctly', async () => {
+  describe('merge operations', () => {
+    it('should merge quantities when existing duck is found', async () => {
       const createDuckDto: CreateDuckDto = {
         color: DuckColor.RED,
         size: DuckSize.LARGE,
@@ -66,50 +58,26 @@ describe('WarehouseService (concurrent merge tests)', () => {
         updatedAt: new Date(),
       };
 
-      // Mock the session to return the same duck for both requests
-      mockDuckModel.findOne.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(existingDuck),
-        }),
+      mockDuckModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingDuck),
       });
 
-      // Mock findByIdAndUpdate to return updated duck with incremented quantity
-      let updateCount = 0;
-      mockDuckModel.findByIdAndUpdate.mockImplementation(() => {
-        updateCount++;
-        return {
-          session: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue({
-              ...existingDuck,
-              quantity: 100 + (updateCount * 50),
-            }),
-          }),
-        };
-      });
+      const result = await service.create(createDuckDto);
 
-      // Simulate concurrent requests
-      const promises = [
-        service.create(createDuckDto),
-        service.create(createDuckDto),
-        service.create(createDuckDto),
-      ];
-
-      const results = await Promise.all(promises);
-
-      // Verify all requests succeeded
-      results.forEach(result => {
-        expect(result).toBeDefined();
-        expect(result.color).toBe(DuckColor.RED);
-        expect(result.size).toBe(DuckSize.LARGE);
-      });
-
-      // Verify transaction handling
-      expect(mockSession.startTransaction).toHaveBeenCalledTimes(3);
-      expect(mockSession.commitTransaction).toHaveBeenCalledTimes(3);
-      expect(mockSession.endSession).toHaveBeenCalledTimes(3);
+      expect(mockDuckModel.findOneAndUpdate).toHaveBeenCalledWith(
+        {
+          color: DuckColor.RED,
+          size: DuckSize.LARGE,
+          price: 10,
+          deleted: false,
+        },
+        { $inc: { quantity: 50 } },
+        { new: true }
+      );
+      expect(result).toBeDefined();
     });
 
-    it('should create new duck when no existing duck is found (concurrent)', async () => {
+    it('should create new duck when no existing duck is found', async () => {
       const createDuckDto: CreateDuckDto = {
         color: DuckColor.RED,
         size: DuckSize.LARGE,
@@ -117,10 +85,8 @@ describe('WarehouseService (concurrent merge tests)', () => {
         quantity: 50,
       };
 
-      mockDuckModel.findOne.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(null),
-        }),
+      mockDuckModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
       });
 
       const newDuck = {
@@ -134,31 +100,12 @@ describe('WarehouseService (concurrent merge tests)', () => {
         updatedAt: new Date(),
       };
 
-      mockDuckModel.create = jest.fn().mockResolvedValue(newDuck);
+      // Override the model to return our mock instance
+      (duckModel as any).prototype.save = jest.fn().mockResolvedValue(newDuck);
 
       const result = await service.create(createDuckDto);
 
       expect(result.quantity).toBe(50);
-      expect(mockDuckModel.create).toHaveBeenCalled();
-    });
-
-    it('should abort transaction on error during concurrent operation', async () => {
-      const createDuckDto: CreateDuckDto = {
-        color: DuckColor.RED,
-        size: DuckSize.LARGE,
-        price: 10,
-        quantity: 50,
-      };
-
-      mockDuckModel.findOne.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockRejectedValue(new Error('Database error')),
-        }),
-      });
-
-      await expect(service.create(createDuckDto)).rejects.toThrow('Database error');
-      expect(mockSession.abortTransaction).toHaveBeenCalled();
-      expect(mockSession.endSession).toHaveBeenCalled();
     });
   });
 });

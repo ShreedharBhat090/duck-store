@@ -1,5 +1,5 @@
 import { IsEnum, IsString, IsNumber, IsNotEmpty, Min, ArrayNotEmpty } from 'class-validator';
-import { DuckColor, DuckSize } from '../warehouse/duck.entity';
+import { DuckColor, DuckSize } from '../../warehouse/duck.entity';
 import { ShippingMode } from '../enums';
 
 export class OrderItemDto {

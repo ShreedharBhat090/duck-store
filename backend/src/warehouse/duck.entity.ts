@@ -32,6 +32,9 @@ export class Duck extends Document {
 
   @Prop({ required: true, default: false, index: true })
   deleted: boolean;
+
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export const DuckSchema = SchemaFactory.createForClass(Duck);

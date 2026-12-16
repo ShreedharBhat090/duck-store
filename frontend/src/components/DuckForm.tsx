@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { DuckColor, DuckSize, CreateDuckDto, UpdateDuckDto, Duck } from '../types/duck';
+import { DuckColor, DuckSize } from '../types/duck';
+import type { CreateDuckDto, UpdateDuckDto, Duck } from '../types/duck';
 
 interface DuckFormProps {
   duck?: Duck;

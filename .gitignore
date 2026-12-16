@@ -30,3 +30,9 @@ node_modules/
 dist/
 build/
 *.tsbuildinfo
+
+# MongoDB
+mongodb-win32-*/
+mongodb-*.zip
+mongodb-*.msi
+data/

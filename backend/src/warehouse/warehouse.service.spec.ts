@@ -26,12 +26,9 @@ describe('WarehouseService', () => {
   const mockDuckModel = {
     find: jest.fn(),
     findOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
     findByIdAndUpdate: jest.fn(),
     findById: jest.fn(),
-    create: jest.fn(),
-    db: {
-      startSession: jest.fn(),
-    },
   };
 
   beforeEach(async () => {
@@ -93,28 +90,23 @@ describe('WarehouseService', () => {
         quantity: 100,
       };
 
-      const mockSession = {
-        startTransaction: jest.fn(),
-        commitTransaction: jest.fn(),
-        abortTransaction: jest.fn(),
-        endSession: jest.fn(),
-      };
-
-      mockDuckModel.db.startSession.mockResolvedValue(mockSession);
-      mockDuckModel.findOne.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(null),
-        }),
+      mockDuckModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
       });
 
-      const newDuck = { ...mockDuck, _id: '2' };
-      mockDuckModel.create = jest.fn().mockResolvedValue(newDuck);
+      // Create a mock instance that will be returned by the constructor
+      const mockDuckInstance = {
+        ...mockDuck,
+        _id: '2',
+        save: jest.fn().mockResolvedValue(mockDuck),
+      };
+
+      // Override the model to return our mock instance
+      (duckModel as any).prototype.save = jest.fn().mockResolvedValue(mockDuck);
 
       const result = await service.create(createDuckDto);
 
-      expect(mockSession.startTransaction).toHaveBeenCalled();
-      expect(mockSession.commitTransaction).toHaveBeenCalled();
-      expect(mockSession.endSession).toHaveBeenCalled();
+      expect(result.quantity).toBe(100);
     });
 
     it('should merge quantities if matching duck exists', async () => {
@@ -125,33 +117,22 @@ describe('WarehouseService', () => {
         quantity: 50,
       };
 
-      const mockSession = {
-        startTransaction: jest.fn(),
-        commitTransaction: jest.fn(),
-        abortTransaction: jest.fn(),
-        endSession: jest.fn(),
-      };
-
-      mockDuckModel.db.startSession.mockResolvedValue(mockSession);
-      mockDuckModel.findOne.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockDuck),
-        }),
-      });
-
       const updatedDuck = { ...mockDuck, quantity: 150 };
-      mockDuckModel.findByIdAndUpdate.mockReturnValue({
-        session: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(updatedDuck),
-        }),
+      mockDuckModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(updatedDuck),
       });
 
       const result = await service.create(createDuckDto);
 
-      expect(mockDuckModel.findByIdAndUpdate).toHaveBeenCalledWith(
-        mockDuck._id,
+      expect(mockDuckModel.findOneAndUpdate).toHaveBeenCalledWith(
+        {
+          color: DuckColor.RED,
+          size: DuckSize.LARGE,
+          price: 10,
+          deleted: false,
+        },
         { $inc: { quantity: 50 } },
-        { new: true, session: mockSession },
+        { new: true }
       );
       expect(result.quantity).toBe(150);
     });

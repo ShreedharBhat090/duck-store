@@ -1,17 +1,21 @@
-export enum DuckColor {
-  RED = 'Red',
-  GREEN = 'Green',
-  YELLOW = 'Yellow',
-  BLACK = 'Black',
-}
+export const DuckColor = {
+  RED: 'Red',
+  GREEN: 'Green',
+  YELLOW: 'Yellow',
+  BLACK: 'Black',
+} as const;
 
-export enum DuckSize {
-  XLARGE = 'XLarge',
-  LARGE = 'Large',
-  MEDIUM = 'Medium',
-  SMALL = 'Small',
-  XSMALL = 'XSmall',
-}
+export type DuckColor = typeof DuckColor[keyof typeof DuckColor];
+
+export const DuckSize = {
+  XLARGE: 'XLarge',
+  LARGE: 'Large',
+  MEDIUM: 'Medium',
+  SMALL: 'Small',
+  XSMALL: 'XSmall',
+} as const;
+
+export type DuckSize = typeof DuckSize[keyof typeof DuckSize];
 
 export interface Duck {
   id: string;

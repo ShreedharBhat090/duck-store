@@ -1,8 +1,6 @@
-import { PartialType } from '@nestjs/mapped-types';
 import { IsNumber, Min, IsOptional } from 'class-validator';
-import { CreateDuckDto } from './create-duck.dto';
 
-export class UpdateDuckDto extends PartialType(CreateDuckDto) {
+export class UpdateDuckDto {
   @IsNumber({}, { message: 'Price must be a number' })
   @IsOptional()
   @Min(0, { message: 'Price must be non-negative' })

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Duck, CreateDuckDto, UpdateDuckDto } from './types/duck';
+import type { Duck, CreateDuckDto, UpdateDuckDto } from './types/duck';
 import { duckApi } from './services/api';
 import { DuckTable } from './components/DuckTable';
 import { DuckForm } from './components/DuckForm';

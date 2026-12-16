@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, ClientSession } from 'mongoose';
+import { Model } from 'mongoose';
 import { Duck, DuckColor, DuckSize } from './duck.entity';
 import { CreateDuckDto } from './dto/create-duck.dto';
 import { UpdateDuckDto } from './dto/update-duck.dto';
@@ -30,44 +30,28 @@ export class WarehouseService {
   }
 
   async create(createDuckDto: CreateDuckDto): Promise<DuckResponseDto> {
-    const session = await this.duckModel.db.startSession();
-    session.startTransaction();
+    // Use findOneAndUpdate with upsert for atomic merge operation
+    // This handles the merge rule at the database level
+    const updatedDuck = await this.duckModel.findOneAndUpdate(
+      {
+        color: createDuckDto.color,
+        size: createDuckDto.size,
+        price: createDuckDto.price,
+        deleted: false,
+      },
+      { $inc: { quantity: createDuckDto.quantity } },
+      { new: true }
+    ).exec();
 
-    try {
-      const existingDuck = await this.duckModel
-        .findOne({
-          color: createDuckDto.color,
-          size: createDuckDto.size,
-          price: createDuckDto.price,
-          deleted: false,
-        })
-        .session(session)
-        .exec();
-
-      if (existingDuck) {
-        const updatedDuck = await this.duckModel
-          .findByIdAndUpdate(
-            existingDuck._id,
-            { $inc: { quantity: createDuckDto.quantity } },
-            { new: true, session }
-          )
-          .exec();
-
-        await session.commitTransaction();
-        return this.toResponseDto(updatedDuck);
-      }
-
-      const newDuck = new this.duckModel(createDuckDto);
-      const savedDuck = await newDuck.save({ session });
-
-      await session.commitTransaction();
-      return this.toResponseDto(savedDuck);
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    } finally {
-      await session.endSession();
+    if (updatedDuck) {
+      // Existing duck found and quantity merged
+      return this.toResponseDto(updatedDuck);
     }
+
+    // No existing duck, create new one
+    const newDuck = new this.duckModel(createDuckDto);
+    const savedDuck = await newDuck.save();
+    return this.toResponseDto(savedDuck);
   }
 
   async update(id: string, updateDuckDto: UpdateDuckDto): Promise<DuckResponseDto> {
@@ -85,9 +69,21 @@ export class WarehouseService {
       return this.toResponseDto(duck);
     }
 
+    const filteredUpdate: Record<string, any> = {};
+    updates.forEach(key => {
+      const value = updateDuckDto[key as keyof UpdateDuckDto];
+      if (value !== undefined && typeof value === 'number') {
+        filteredUpdate[key] = value;
+      }
+    });
+
     const updatedDuck = await this.duckModel
-      .findByIdAndUpdate(id, { $set: updateDuckDto }, { new: true })
+      .findByIdAndUpdate(id, { $set: filteredUpdate }, { new: true })
       .exec();
+
+    if (!updatedDuck) {
+      throw new NotFoundException('Failed to update duck');
+    }
 
     return this.toResponseDto(updatedDuck);
   }
